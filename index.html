@@ -2,10 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <!-- MODIFIED: Viewport optimization for mobile apps (no zoom, handle notch) -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     
-    <!-- ADDED: iOS Web App Meta Tags -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="LoL Board">
@@ -28,7 +26,6 @@
             --accent-color: #3b82f6;
             --accent-text-color: #ffffff;
             
-            /* ADDED: Mobile Safe Area Support */
             padding-top: env(safe-area-inset-top);
             padding-bottom: env(safe-area-inset-bottom);
             padding-left: env(safe-area-inset-left);
@@ -97,7 +94,6 @@
             background-color: var(--bg-tertiary);
             border: 1px solid var(--border-color);
             color: var(--text-primary);
-            /* ADDED: Prevent iOS auto-zoom on inputs */
             font-size: 16px !important;
         }
         input[type=number]::-webkit-inner-spin-button, 
@@ -120,18 +116,14 @@
             color: var(--accent-text-color);
         }
 
-        /* Helper class for preset button delete icon */
         .preset-scout-btn .delete-preset-btn {
             opacity: 0;
             transition: opacity 0.15s ease-in-out;
         }
-        /* Mobile improvement: Always show X on touch devices if hover isn't available, 
-           but generally tap to interact handles it. For desktop, hover works. */
         .preset-scout-btn:hover .delete-preset-btn {
             opacity: 1;
         }
         
-        /* ADDED: Smooth scrolling for the whole page */
         html {
             scroll-behavior: smooth;
         }
@@ -139,7 +131,7 @@
 </head>
 <body class="transition-colors duration-300">
 
-    <div class="container mx-auto p-4 pb-20"> <!-- Added bottom padding for safe scrolling -->
+    <div class="container mx-auto p-4 pb-20">
         <div class="flex justify-between items-center mb-4">
             <h1 class="text-2xl md:text-3xl font-bold themed-text-primary">LoL Gameboard</h1>
              <div class="flex items-center gap-2">
@@ -205,12 +197,14 @@
                                 <option value="">Loading champion data...</option>
                             </select>
                         </div>
-                        <!-- Champion pool expands fully, no scrollbar -->
                         <div id="championPool" class="space-y-1"></div>
                         <button id="clearChampionPool" class="mt-2 w-full px-4 py-3 bg-red-500 text-white rounded-md hover:bg-red-600 font-medium">Clear Viewer Pool</button>
                     
                         <div id="saveGameContainer" class="hidden mt-4 p-3 themed-bg-tertiary border themed-border rounded-lg">
                             <h4 class="font-semibold mb-2 themed-text-primary">Save Current Game</h4>
+                            <label for="gameTitleInput" class="text-sm themed-text-muted">Match Title:</label>
+                            <input type="text" id="gameTitleInput" class="w-full p-2 rounded-md mt-1 mb-2" placeholder="e.g. Ranked vs Teemo">
+                            
                             <label for="gameNotes" class="text-sm themed-text-muted">Game Notes:</label>
                             <textarea id="gameNotes" rows="3" class="w-full p-2 rounded-md mt-1" placeholder="e.g., Enemy team is full AD..."></textarea>
                             <button id="saveGameBtn" class="mt-2 w-full px-4 py-3 bg-blue-500 text-white rounded-md hover:bg-blue-600">Save Game Set</button>
@@ -265,12 +259,12 @@
 
         <!-- Saved Game Sets Section -->
         <div class="themed-bg-secondary shadow rounded-lg p-3 md:p-4 mb-4">
-            <h2 class="text-lg md:text-xl font-semibold mb-2 cursor-pointer themed-text-primary" data-collapsible="savedGamesSection">Saved Game Sets</h2>
+            <h2 class="text-lg md:text-xl font-semibold mb-2 cursor-pointer themed-text-primary" data-collapsible="savedGamesSection">Saved Games</h2>
             <div id="savedGamesSection">
                  <div class="mb-4">
                     <input type="text" id="searchGameSets" placeholder="Search by title, notes, or champion..." class="w-full p-3 rounded-md">
                 </div>
-                <div id="savedGamesList" class="space-y-2">You have no saved games.</div>
+                <div id="savedGamesList" class="space-y-3">You have no saved games.</div>
             </div>
         </div>
 
@@ -328,20 +322,21 @@
             // --- STATE & CONFIG ---
             let apiKey = '';
             let latestVersion = '';
-            let championData = {}; // Summary data for all champs
-            let championPool = new Map(); // Using Map to store full detailed champion data
+            let championData = {};
+            let championPool = new Map();
             let prioritizedAbilities = [];
             let enemyChampionIds = new Set();
             let showOnlyEnemies = false;
             let savedGameSets = [];
-            let currentGameData = null; // Holds data for the currently fetched game
-            let liveGameChampionMap = new Map(); // Holds PUUID -> ChampionName for the current game
+            let currentGameData = null;
+            let liveGameChampionMap = new Map();
             let gameAverageRank = { text: 'N/A', tierName: 'UNRANKED' };
-            let fetchedPublicWinrates = {}; // To store dynamically fetched winrate data
+            let fetchedPublicWinrates = {};
             let presetScouts = [];
             let globalHaste = 0;
+            let editingGameId = null; // Track which game is being edited
 
-            // Embedded dataset for champion matchups (synergies/counters)
+            // Embedded dataset for champion matchups
             const matchupData = { "Aatrox": { "good": ["Yone", "Yasuo", "Irelia"], "bad": ["Fiora", "Olaf", "Kled"] }, "Ahri": { "good": ["Akali", "Sylas", "LeBlanc"], "bad": ["Fizz", "Kassadin", "Malzahar"] }, "Jax": { "good": ["Fiora", "Irelia", "Yasuo"], "bad": ["Malphite", "Teemo", "Gnar"] }, "Yasuo": { "good": ["Zoe", "Ahri", "Syndra"], "bad": ["Annie", "Malzahar", "Renekton"] }};
 
             // --- DATA MAPPING & LOCAL DATA ---
@@ -382,11 +377,11 @@
             const highRiskFilterContainer = document.getElementById('high-risk-filter-container');
             const globalHasteInput = document.getElementById('globalHasteInput'); 
             
-            // ADDED: Panel for scroll-to logic
             const detailsPanel = document.getElementById('detailsPanel');
 
             const saveGameContainer = document.getElementById('saveGameContainer');
             const gameNotesTextarea = document.getElementById('gameNotes');
+            const gameTitleInput = document.getElementById('gameTitleInput');
             const saveGameBtn = document.getElementById('saveGameBtn');
             const savedGamesListDiv = document.getElementById('savedGamesList');
             const searchGameSetsInput = document.getElementById('searchGameSets');
@@ -593,7 +588,6 @@
                 new Sortable(highRiskAbilitiesList, {
                     animation: 150,
                     ghostClass: 'sortable-ghost',
-                    // ADDED: Mobile-friendly delay for drag
                     delay: 200, 
                     delayOnTouchOnly: true,
                     onEnd: () => {
@@ -946,25 +940,64 @@
 
                 savedGameSets.forEach(gameSet => {
                     const gameDiv = document.createElement('div');
-                    gameDiv.className = 'saved-game-card p-3 border themed-border rounded-lg';
-                    gameDiv.innerHTML = `
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <p class="font-bold themed-text-primary">Scouted: ${gameSet.scoutedPlayer}</p>
+                    gameDiv.className = 'saved-game-card p-4 border themed-border rounded-lg shadow-sm themed-bg-tertiary';
+                    
+                    const isEditing = editingGameId === gameSet.id;
+
+                    if (isEditing) {
+                        // Edit Mode
+                        gameDiv.innerHTML = `
+                            <div class="flex flex-col gap-2">
+                                <input type="text" class="w-full p-2 rounded-md border border-blue-400" id="edit-title-${gameSet.id}" value="${gameSet.title || `Game vs ${gameSet.scoutedPlayer}`}">
                                 <p class="text-xs themed-text-muted">${gameSet.timestamp}</p>
-                                <p class="mt-2 text-sm themed-text-secondary">${gameSet.notes || '<i>No notes.</i>'}</p>
+                                <textarea class="w-full p-2 rounded-md border border-blue-400" id="edit-notes-${gameSet.id}" rows="3">${gameSet.notes || ''}</textarea>
+                                <div class="flex gap-2 mt-2">
+                                    <button class="save-edit-btn px-3 py-1 bg-green-500 text-white rounded hover:bg-green-600 text-sm w-full" data-game-id="${gameSet.id}">Save</button>
+                                    <button class="cancel-edit-btn px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm w-full" data-game-id="${gameSet.id}">Cancel</button>
+                                </div>
                             </div>
-                            <div class="flex space-x-2">
-                                <button class="load-game-btn text-xs px-2 py-1 bg-green-500 text-white rounded hover:bg-green-600" data-game-id="${gameSet.id}">Load</button>
-                                <button class="delete-game-btn text-xs px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600" data-game-id="${gameSet.id}">Delete</button>
+                        `;
+                    } else {
+                        // View Mode
+                        gameDiv.innerHTML = `
+                            <div>
+                                <div class="flex justify-between items-start">
+                                    <h4 class="font-bold themed-text-primary text-lg">${gameSet.title || `Game vs ${gameSet.scoutedPlayer}`}</h4>
+                                    <span class="text-xs themed-text-muted whitespace-nowrap ml-2">${gameSet.timestamp}</span>
+                                </div>
+                                <p class="text-sm text-blue-500 mb-1">Scouted: ${gameSet.scoutedPlayer}</p>
+                                <p class="mt-2 text-sm themed-text-secondary italic border-l-2 border-gray-300 pl-2">${gameSet.notes || 'No notes.'}</p>
+                                <div class="flex gap-2 mt-3 border-t themed-border pt-2">
+                                    <button class="load-game-btn flex-1 px-3 py-2 bg-green-600 text-white rounded hover:bg-green-700 text-sm font-medium" data-game-id="${gameSet.id}">Load</button>
+                                    <button class="edit-game-btn flex-1 px-3 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 text-sm font-medium" data-game-id="${gameSet.id}">Edit</button>
+                                    <button class="delete-game-btn flex-1 px-3 py-2 bg-red-500 text-white rounded hover:bg-red-600 text-sm font-medium" data-game-id="${gameSet.id}">Delete</button>
+                                </div>
                             </div>
-                        </div>
-                    `;
+                        `;
+                    }
                     savedGamesListDiv.appendChild(gameDiv);
                 });
 
+                // Attach listeners
                 document.querySelectorAll('.load-game-btn').forEach(btn => btn.addEventListener('click', (e) => loadSavedGame(e.target.dataset.gameId)));
                 document.querySelectorAll('.delete-game-btn').forEach(btn => btn.addEventListener('click', (e) => deleteSavedGame(e.target.dataset.gameId)));
+                
+                document.querySelectorAll('.edit-game-btn').forEach(btn => btn.addEventListener('click', (e) => {
+                    editingGameId = e.target.dataset.gameId;
+                    renderSavedGameSets();
+                }));
+
+                document.querySelectorAll('.cancel-edit-btn').forEach(btn => btn.addEventListener('click', (e) => {
+                    editingGameId = null;
+                    renderSavedGameSets();
+                }));
+
+                document.querySelectorAll('.save-edit-btn').forEach(btn => btn.addEventListener('click', (e) => {
+                    const id = e.target.dataset.gameId;
+                    const newTitle = document.getElementById(`edit-title-${id}`).value;
+                    const newNotes = document.getElementById(`edit-notes-${id}`).value;
+                    updateSavedGame(id, newTitle, newNotes);
+                }));
             };
 
             const renderComparisonChart = () => {
@@ -1017,6 +1050,17 @@
             };
 
             // --- LOGIC & HANDLERS ---
+            const updateSavedGame = (id, newTitle, newNotes) => {
+                const gameIndex = savedGameSets.findIndex(g => g.id === id);
+                if (gameIndex > -1) {
+                    savedGameSets[gameIndex].title = newTitle;
+                    savedGameSets[gameIndex].notes = newNotes;
+                    localStorage.setItem('savedGameSets', JSON.stringify(savedGameSets));
+                    editingGameId = null;
+                    renderSavedGameSets();
+                }
+            };
+
             const addChampionToPool = async (championId) => {
                 if (championPool.has(championId)) {
                     selectChampion(championId);
@@ -1059,6 +1103,7 @@
                 saveGameContainer.style.display = 'none';
                 gameStatsContainer.style.display = 'none';
                 gameNotesTextarea.value = '';
+                gameTitleInput.value = '';
                 currentGameData = null;
                 updateUI();
             };
@@ -1073,7 +1118,6 @@
                     championDetailsTab.dataset.currentChamp = championId;
                     document.querySelector('.tab-button[data-tab="championDetailsTab"]').click();
                     
-                    // ADDED: Mobile Auto-Scroll to details on selection
                     if (window.innerWidth < 768 && detailsPanel) {
                         detailsPanel.scrollIntoView({ behavior: 'smooth' });
                     }
@@ -1101,7 +1145,6 @@
                 localStorage.setItem('prioritizedAbilities', JSON.stringify(prioritizedAbilities));
             };
 
-            // --- LIVE GAME & SCOUTING LOGIC ---
             const getPublicWinrates = (tier) => {
                 fetchedPublicWinrates = {};
                  const tierData = publicWinrateData[tier.toLowerCase()];
@@ -1110,7 +1153,7 @@
                     console.log(`Loaded built-in winrates for ${tier} tier.`);
                 } else {
                     console.log(`No built-in winrate data for ${tier} tier. Using Emerald as fallback.`);
-                    fetchedPublicWinrates = publicWinrateData['emerald']; // Fallback to a common tier
+                    fetchedPublicWinrates = publicWinrateData['emerald'];
                 }
             };
             
@@ -1272,8 +1315,6 @@
                 const platformId = regionSelector.options[regionSelector.selectedIndex].dataset.platform;
                 
                 for (const riotId of riotIds) {
-                    // Optimization: Parallel fetching of details would be better but might hit rate limits
-                    // Sticking to sequential to be safe, but reducing delay slightly
                     await new Promise(resolve => setTimeout(resolve, 100)); 
                     const playerCard = document.createElement('div');
                     playerCard.className = 'scouting-card p-4 border themed-border rounded-lg mb-4';
@@ -1290,13 +1331,11 @@
                             championStats: {}
                         };
 
-                        // Optimized fetching of matches in parallel batches of 5 to speed up but respect limits
                         const chunkSize = 5;
                         for (let i = 0; i < matchList.length; i += chunkSize) {
                             const chunk = matchList.slice(i, i + chunkSize);
                             const chunkPromises = chunk.map(matchId => getMatchDetails(matchId, routingValue));
                             
-                            // Wait for chunk
                             const matchDetails = await Promise.all(chunkPromises);
                             
                             for (const match of matchDetails) {
@@ -1317,7 +1356,6 @@
                                 stats.deaths += participant.deaths;
                                 stats.assists += participant.assists;
                             }
-                            // Short delay between chunks
                             if (i + chunkSize < matchList.length) await new Promise(r => setTimeout(r, 200));
                         }
                         
@@ -1379,15 +1417,21 @@
                     alert("No current game data to save. Please fetch a live game first.");
                     return;
                 }
+                
                 const newGameSet = {
                     ...currentGameData,
                     id: Date.now().toString(),
                     timestamp: new Date().toLocaleString(),
-                    notes: gameNotesTextarea.value.trim()
+                    notes: gameNotesTextarea.value.trim(),
+                    title: gameTitleInput.value.trim() || '',
+                    globalHaste: globalHaste // Save haste
                 };
+                
                 savedGameSets.unshift(newGameSet);
                 localStorage.setItem('savedGameSets', JSON.stringify(savedGameSets));
                 renderSavedGameSets();
+                gameTitleInput.value = '';
+                gameNotesTextarea.value = '';
                 alert("Game set saved!");
             };
 
@@ -1404,7 +1448,14 @@
 
                 enemyChampionIds = new Set(gameSet.teams.enemies);
                 gameNotesTextarea.value = gameSet.notes;
+                gameTitleInput.value = gameSet.title || '';
                 liveGameRiotIdInput.value = gameSet.scoutedPlayer;
+                
+                // Load Haste
+                if (gameSet.globalHaste !== undefined) {
+                    globalHaste = gameSet.globalHaste;
+                    globalHasteInput.value = globalHaste;
+                }
 
                 highRiskFilterContainer.style.display = 'flex';
                 saveGameContainer.style.display = 'block';
@@ -1420,14 +1471,16 @@
             };
 
 
-            // --- API HELPERS ---
+            // --- API HELPERS (WEB/MOBILE COMPATIBLE) ---
+            // We use a CORS proxy to allow the browser to talk to Riot directly
+            const corsProxy = "https://corsproxy.io/?";
+
             const getPuuidByRiotId = async (gameName, tagLine, routingValue) => {
-                const url = `https://${routingValue}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`;
-                const response = await fetch(url, { headers: { 'X-Riot-Token': apiKey } });
+                const targetUrl = `https://${routingValue}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`;
+                const response = await fetch(corsProxy + encodeURIComponent(targetUrl), { headers: { 'X-Riot-Token': apiKey } });
                 if (!response.ok) {
                     if (response.status === 403) {
-                        console.error("Error 403 (Forbidden) fetching PUUID. This is likely an expired or invalid API key.");
-                        apiKeyStatus.textContent = 'API Key is invalid or has expired. Please get a new one.';
+                        apiKeyStatus.textContent = 'API Key is invalid or has expired.';
                         apiKeyStatus.className = 'text-sm mt-2 text-red-600';
                     }
                     return null;
@@ -1437,8 +1490,8 @@
             };
 
             const getRiotIdByPuuid = async (puuid, routingValue) => {
-                 const url = `https://${routingValue}.api.riotgames.com/riot/account/v1/accounts/by-puuid/${puuid}`;
-                 const response = await fetch(url, { headers: { 'X-Riot-Token': apiKey } });
+                 const targetUrl = `https://${routingValue}.api.riotgames.com/riot/account/v1/accounts/by-puuid/${puuid}`;
+                 const response = await fetch(corsProxy + encodeURIComponent(targetUrl), { headers: { 'X-Riot-Token': apiKey } });
                  if (!response.ok) return null;
                  return await response.json();
             };
@@ -1446,14 +1499,18 @@
             const getRankedInfo = async (puuid, platformId) => {
                 const unrankedResult = { text: "Unranked", wins: 0, losses: 0, value: undefined };
                 try {
-                    const summonerResponse = await fetch(`https://${platformId}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/${puuid}`, { headers: { 'X-Riot-Token': apiKey } });
+                    const summonerUrl = `https://${platformId}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/${puuid}`;
+                    const summonerResponse = await fetch(corsProxy + encodeURIComponent(summonerUrl), { headers: { 'X-Riot-Token': apiKey } });
+                    
                     if (!summonerResponse.ok) {
                         unrankedResult.text = summonerResponse.status === 403 ? "Unranked (Check API Key)" : "Unranked (Summoner not found)";
                         return unrankedResult;
                     }
                     const summoner = await summonerResponse.json();
+                    
                     const rankUrl = `https://${platformId}.api.riotgames.com/lol/league/v4/entries/by-summoner/${summoner.id}`;
-                    const rankResponse = await fetch(rankUrl, { headers: { 'X-Riot-Token': apiKey } });
+                    const rankResponse = await fetch(corsProxy + encodeURIComponent(rankUrl), { headers: { 'X-Riot-Token': apiKey } });
+                    
                     if (!rankResponse.ok) {
                         unrankedResult.text = "Unranked (Rank data unavailable)";
                         return unrankedResult;
@@ -1473,15 +1530,14 @@
                     }
                     return unrankedResult;
                 } catch (error) {
-                    console.error("An unexpected error occurred in getRankedInfo:", error);
-                    unrankedResult.text = "Unranked (Error)";
+                    console.error("Error in getRankedInfo:", error);
                     return unrankedResult;
                 }
             };
 
             const getMatchList = async (puuid, routingValue, count) => {
-                const url = `https://${routingValue}.api.riotgames.com/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=420&count=${count}`;
-                const response = await fetch(url, { headers: { 'X-Riot-Token': apiKey } });
+                const targetUrl = `https://${routingValue}.api.riotgames.com/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=420&count=${count}`;
+                const response = await fetch(corsProxy + encodeURIComponent(targetUrl), { headers: { 'X-Riot-Token': apiKey } });
                 if (!response.ok) throw new Error(`API Error getting match list: ${response.statusText}`);
                 return await response.json();
             };
@@ -1489,8 +1545,8 @@
             const matchCache = new Map();
             const getMatchDetails = async (matchId, routingValue) => {
                 if (matchCache.has(matchId)) return matchCache.get(matchId);
-                const url = `https://${routingValue}.api.riotgames.com/lol/match/v5/matches/${matchId}`;
-                const response = await fetch(url, { headers: { 'X-Riot-Token': apiKey } });
+                const targetUrl = `https://${routingValue}.api.riotgames.com/lol/match/v5/matches/${matchId}`;
+                const response = await fetch(corsProxy + encodeURIComponent(targetUrl), { headers: { 'X-Riot-Token': apiKey } });
                 if (!response.ok) throw new Error(`API Error getting match details: ${response.statusText}`);
                 const data = await response.json();
                 matchCache.set(matchId, data);
