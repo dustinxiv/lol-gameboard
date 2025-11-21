@@ -334,7 +334,7 @@
             let fetchedPublicWinrates = {};
             let presetScouts = [];
             let globalHaste = 0;
-            let editingGameId = null; // Track which game is being edited
+            let editingGameId = null; 
 
             // Embedded dataset for champion matchups
             const matchupData = { "Aatrox": { "good": ["Yone", "Yasuo", "Irelia"], "bad": ["Fiora", "Olaf", "Kled"] }, "Ahri": { "good": ["Akali", "Sylas", "LeBlanc"], "bad": ["Fizz", "Kassadin", "Malzahar"] }, "Jax": { "good": ["Fiora", "Irelia", "Yasuo"], "bad": ["Malphite", "Teemo", "Gnar"] }, "Yasuo": { "good": ["Zoe", "Ahri", "Syndra"], "bad": ["Annie", "Malzahar", "Renekton"] }};
@@ -1073,6 +1073,11 @@
                         const champPayload = await champResponse.json();
                         const detailedChampData = champPayload.data[championId];
                         championPool.set(championId, detailedChampData);
+                        
+                        // ADDED: Ensure save controls are visible when manually adding
+                        saveGameContainer.style.display = 'block';
+                        highRiskFilterContainer.style.display = 'flex';
+                        
                         updateUI();
                         selectChampion(championId);
                     } catch (error) {
@@ -1189,7 +1194,7 @@
                     if (!puuid) throw new Error("Could not find summoner.");
 
                     const spectatorUrl = `https://${platformId}.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/${puuid}`;
-                    const spectatorResponse = await fetch(spectatorUrl, { headers: { 'X-Riot-Token': apiKey } });
+                    const spectatorResponse = await fetch(corsProxy + encodeURIComponent(spectatorUrl), { headers: { 'X-Riot-Token': apiKey } });
                     if (!spectatorResponse.ok) {
                         if (spectatorResponse.status === 404) throw new Error("Summoner is not in an active game.");
                         throw new Error(`API Error: ${spectatorResponse.statusText}`);
@@ -1413,17 +1418,31 @@
             };
 
             const saveCurrentGame = () => {
-                if (!currentGameData) {
-                    alert("No current game data to save. Please fetch a live game first.");
-                    return;
+                // MODIFIED: Logic to allow saving manual pools
+                let gameDataToSave = currentGameData;
+
+                // If no live game was fetched, create a synthetic game object from the current pool
+                if (!gameDataToSave) {
+                    const allChamps = Array.from(championPool.keys());
+                    if (allChamps.length === 0) {
+                        alert("No champions in the pool to save.");
+                        return;
+                    }
+                    gameDataToSave = {
+                        scoutedPlayer: "Manual Pool",
+                        teams: {
+                            allies: allChamps, // Save all as allies for manual pools
+                            enemies: []
+                        }
+                    };
                 }
                 
                 const newGameSet = {
-                    ...currentGameData,
+                    ...gameDataToSave,
                     id: Date.now().toString(),
                     timestamp: new Date().toLocaleString(),
                     notes: gameNotesTextarea.value.trim(),
-                    title: gameTitleInput.value.trim() || '',
+                    title: gameTitleInput.value.trim() || (gameDataToSave.scoutedPlayer === "Manual Pool" ? "Custom Pool" : ""),
                     globalHaste: globalHaste // Save haste
                 };
                 
@@ -1440,6 +1459,12 @@
                 if (!gameSet) return;
 
                 clearChampionViewerPool();
+                
+                // Restore currentGameData structure so it can be re-saved properly if needed
+                currentGameData = {
+                    scoutedPlayer: gameSet.scoutedPlayer,
+                    teams: gameSet.teams
+                };
 
                 const allChamps = [...gameSet.teams.allies, ...gameSet.teams.enemies];
                 const addChampionPromises = allChamps.map(champId => addChampionToPool(champId));
@@ -1449,7 +1474,7 @@
                 enemyChampionIds = new Set(gameSet.teams.enemies);
                 gameNotesTextarea.value = gameSet.notes;
                 gameTitleInput.value = gameSet.title || '';
-                liveGameRiotIdInput.value = gameSet.scoutedPlayer;
+                liveGameRiotIdInput.value = gameSet.scoutedPlayer !== "Manual Pool" ? gameSet.scoutedPlayer : "";
                 
                 // Load Haste
                 if (gameSet.globalHaste !== undefined) {
@@ -1459,7 +1484,10 @@
 
                 highRiskFilterContainer.style.display = 'flex';
                 saveGameContainer.style.display = 'block';
-                 document.querySelector('.tab-button[data-tab="highRiskAbilitiesTab"]').click();
+                
+                // Only try to switch tabs if the element exists and is visible
+                const highRiskTabBtn = document.querySelector('.tab-button[data-tab="highRiskAbilitiesTab"]');
+                if(highRiskTabBtn) highRiskTabBtn.click();
             };
 
             const deleteSavedGame = (gameId) => {
